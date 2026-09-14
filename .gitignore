@@ -1,0 +1,27 @@
+# Local Plane authentication and environment files
+.env
+.env.*
+*.env
+.plane.env
+config/plane/env
+
+# Credentials, API keys, and private material
+*.key
+*.pem
+*.p12
+*.pfx
+*.secret
+*.secrets
+*api*key*
+*apikey*
+*.token
+*.tokens
+credentials/
+secrets/
+
+# Python and editor artefacts
+__pycache__/
+*.py[cod]
+.DS_Store
+.idea/
+.vscode/

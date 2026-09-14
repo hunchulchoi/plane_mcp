@@ -1,0 +1,97 @@
+# plane-agent-kit
+
+Version-controlled Plane CLI and agent skill for Linux and macOS. The CLI is a
+single Python 3.8+ program using only the standard library. Installation uses
+symlinks, so the agent skill and command always run the checked-out version.
+
+## Contents
+
+- `SKILL.md` — Plane instructions for compatible agents, including Codex
+- `scripts/plane` — zero-dependency Plane CLI
+- `install.sh` — conservative, idempotent symlink installer
+- `uninstall.sh` — removes only symlinks made by this checkout
+
+## Install on a new computer
+
+Requirements: Git, Bash, and Python 3.8 or newer.
+
+```bash
+git clone ssh://git@forgejo.dgst.me:2222/choihunchul/plane_mcp.git plane-agent-kit
+cd plane-agent-kit
+./install.sh
+```
+
+The installer creates these absolute symlinks:
+
+| Destination | Target |
+| --- | --- |
+| `~/.agents/skills/plane` | this checkout |
+| `~/.codex/skills/plane` | this checkout |
+| `~/.local/bin/plane` | `scripts/plane` in this checkout |
+
+It is safe to run repeatedly: matching links are retained. If any destination
+is an existing regular file, directory, broken link, or link to another target,
+the installer stops without replacing it. Resolve that destination manually
+before trying again.
+
+Ensure `~/.local/bin` is in `PATH` for your shell, for example:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+## Configure Plane credentials
+
+Credentials are deliberately not part of this repository. On each machine,
+create a local file with restrictive permissions:
+
+```bash
+mkdir -p ~/.config/plane
+chmod 700 ~/.config/plane
+cat > ~/.config/plane/env <<'EOF'
+PLANE_API_KEY="replace-with-your-personal-access-token"
+PLANE_WORKSPACE="your-workspace-slug"
+# Optional for self-hosted Plane. The public-cloud default is https://api.plane.so.
+# PLANE_BASE_URL="https://plane.example.com"
+EOF
+chmod 600 ~/.config/plane/env
+```
+
+`scripts/plane` reads `PLANE_API_KEY`, `PLANE_WORKSPACE`, and optional
+`PLANE_BASE_URL` from the environment; it also loads `~/.config/plane/env`.
+Never commit this file, a token, or a copied local configuration. The supplied
+`.gitignore` excludes common environment and credential file names.
+
+## Verify
+
+```bash
+plane --help
+plane me
+```
+
+`plane --help` verifies command availability without contacting Plane.
+`plane me` verifies the configured credentials and workspace through the Plane
+API.
+
+## Update or remove
+
+```bash
+git pull
+./install.sh
+
+# Remove only links that still point to this exact checkout.
+./uninstall.sh
+```
+
+## Optional: Official Plane Web MCP
+
+The version-controlled CLI and skill are the primary workflow. Plane's official
+Web MCP may be configured separately as a supplemental, interactive option
+when it suits a particular client. Do not treat it as a replacement for this
+kit. MCP configuration and OAuth authorization are intentionally manual and
+are not performed by either installer; follow the current official Plane
+documentation in the client where you enable it.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
