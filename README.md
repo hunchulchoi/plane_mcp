@@ -9,11 +9,34 @@ symlinks, so the agent skill and command always run the checked-out version.
 - `SKILL.md` — Plane instructions for compatible agents, including Codex
 - `scripts/plane` — zero-dependency Plane CLI
 - `install.sh` — conservative, idempotent symlink installer
+- `install-remote.sh` — clone/update bootstrapper for one-line installation
 - `uninstall.sh` — removes only symlinks made by this checkout
 
 ## Install on a new computer
 
 Requirements: Git, Bash, and Python 3.8 or newer.
+
+Install or safely update using one command:
+
+```bash
+curl -fsSL https://forgejo.dgst.me/choihunchul/plane_mcp/raw/branch/main/install-remote.sh | bash
+```
+
+It clones the repository to `~/.local/share/plane-agent-kit`, or performs a
+fast-forward-only update of that exact clean checkout, then runs `install.sh`.
+Set `PLANE_AGENT_KIT_DIR` before the command to choose another checkout path.
+It refuses symlinked directories, a different Git origin or branch, and dirty
+checkouts. It does not configure credentials, MCP, or OAuth.
+
+To inspect the bootstrap script before executing it:
+
+```bash
+curl -fsSLO https://forgejo.dgst.me/choihunchul/plane_mcp/raw/branch/main/install-remote.sh
+less install-remote.sh
+bash install-remote.sh
+```
+
+Manual installation remains available:
 
 ```bash
 git clone ssh://git@forgejo.dgst.me:2222/choihunchul/plane_mcp.git plane-agent-kit
