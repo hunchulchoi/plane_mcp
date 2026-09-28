@@ -968,7 +968,7 @@ def cmd_modules_remove_issue(args):
 def cmd_pages_list(args):
     """List document pages in a project."""
     _validate_id(args.project, "project ID")
-    data = api("GET", f"/api/workspaces/{WORKSPACE}/projects/{args.project}/pages/")
+    data = api("GET", f"/workspaces/{WORKSPACE}/projects/{args.project}/pages/")
     format_output(data, args.format)
 
 
@@ -976,7 +976,7 @@ def cmd_pages_get(args):
     """Get details or content of a document page."""
     _validate_id(args.project, "project ID")
     _validate_id(args.page, "page ID")
-    data = api("GET", f"/api/workspaces/{WORKSPACE}/projects/{args.project}/pages/{args.page}/")
+    data = api("GET", f"/workspaces/{WORKSPACE}/projects/{args.project}/pages/{args.page}/")
     if getattr(args, "content_only", False):
         if isinstance(data, dict):
             print(data.get("description_html", ""))
@@ -1004,7 +1004,7 @@ def cmd_pages_create(args):
     if getattr(args, "color", None):
         payload["color"] = args.color
 
-    data = api("POST", f"/api/workspaces/{WORKSPACE}/projects/{args.project}/pages/", payload)
+    data = api("POST", f"/workspaces/{WORKSPACE}/projects/{args.project}/pages/", payload)
     print(green("✓ Page created"))
     format_output(data, args.format)
 
@@ -1036,7 +1036,7 @@ def cmd_pages_update(args):
         print(yellow("Nothing to update — pass at least one field."), file=sys.stderr)
         sys.exit(1)
 
-    data = api("PATCH", f"/api/workspaces/{WORKSPACE}/projects/{args.project}/pages/{args.page}/", payload)
+    data = api("PATCH", f"/workspaces/{WORKSPACE}/projects/{args.project}/pages/{args.page}/", payload)
     print(green("✓ Page updated"))
     format_output(data, args.format)
 
@@ -1045,7 +1045,7 @@ def cmd_pages_delete(args):
     """Delete a document page."""
     _validate_id(args.project, "project ID")
     _validate_id(args.page, "page ID")
-    api("DELETE", f"/api/workspaces/{WORKSPACE}/projects/{args.project}/pages/{args.page}/")
+    api("DELETE", f"/workspaces/{WORKSPACE}/projects/{args.project}/pages/{args.page}/")
     print(green("✓ Page deleted"))
 
 

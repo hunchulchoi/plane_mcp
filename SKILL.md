@@ -52,7 +52,7 @@ The workspace slug is the URL path segment (e.g., for `https://app.plane.so/my-t
 
 > [!NOTE]
 > **API Routing Note:** Public API v1 routes (`/api/v1/workspaces/...`) are used for core entities (projects, issues, cycles, modules, members).
-> Document Pages and Custom Views use webapp API routes (`/api/workspaces/{slug}/projects/{project}/pages/` and `/api/workspaces/{slug}/projects/{project}/views/`) with `X-Api-Key` header authentication.
+> Document Page CRUD uses the public API v1 route (`/api/v1/workspaces/{slug}/projects/{project}/pages/`) with `X-Api-Key` authentication. Page attachments and Custom Views still use webapp API routes (`/api/...`).
 
 ## Commands
 
