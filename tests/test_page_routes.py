@@ -53,6 +53,30 @@ class PageRouteTests(unittest.TestCase):
             {"comment_html": "<p>Done</p>"},
         )])
 
+    def test_view_commands_use_public_api_path(self):
+        workspace = self.commands["WORKSPACE"]
+        args = argparse.Namespace(
+            project="project-id", view="view-id", name="Urgent",
+            description=None, filters=None, format="json",
+        )
+        calls = []
+        with patch.dict(self.commands["cmd_views_list"].__globals__, {
+            "api": lambda method, path, data=None: calls.append((method, path)),
+            "format_output": lambda *args: None,
+        }):
+            self.commands["cmd_views_list"](args)
+            self.commands["cmd_views_get"](args)
+            self.commands["cmd_views_create"](args)
+            self.commands["cmd_views_delete"](args)
+
+        endpoint = f"/workspaces/{workspace}/projects/project-id/views/"
+        self.assertEqual(calls, [
+            ("GET", endpoint),
+            ("GET", endpoint + "view-id/"),
+            ("POST", endpoint),
+            ("DELETE", endpoint + "view-id/"),
+        ])
+
     def test_project_attachment_upload_uses_public_api_and_confirms(self):
         workspace = self.commands["WORKSPACE"]
         calls = []

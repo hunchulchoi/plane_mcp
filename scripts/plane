@@ -1095,7 +1095,7 @@ def cmd_assets_upload(args):
 def cmd_views_list(args):
     """List custom views in a project."""
     _validate_id(args.project, "project ID")
-    data = api("GET", f"/api/workspaces/{WORKSPACE}/projects/{args.project}/views/")
+    data = api("GET", f"/workspaces/{WORKSPACE}/projects/{args.project}/views/")
     format_output(data, args.format)
 
 
@@ -1103,7 +1103,7 @@ def cmd_views_get(args):
     """Get details for a specific custom view."""
     _validate_id(args.project, "project ID")
     _validate_id(args.view, "view ID")
-    data = api("GET", f"/api/workspaces/{WORKSPACE}/projects/{args.project}/views/{args.view}/")
+    data = api("GET", f"/workspaces/{WORKSPACE}/projects/{args.project}/views/{args.view}/")
     format_output(data, args.format)
 
 
@@ -1119,7 +1119,7 @@ def cmd_views_create(args):
         except json.JSONDecodeError:
             print(red("Error: --filters must be valid JSON"), file=sys.stderr)
             sys.exit(1)
-    data = api("POST", f"/api/workspaces/{WORKSPACE}/projects/{args.project}/views/", payload)
+    data = api("POST", f"/workspaces/{WORKSPACE}/projects/{args.project}/views/", payload)
     print(green("✓ View created"))
     format_output(data, args.format)
 
@@ -1128,7 +1128,7 @@ def cmd_views_delete(args):
     """Delete a custom view."""
     _validate_id(args.project, "project ID")
     _validate_id(args.view, "view ID")
-    api("DELETE", f"/api/workspaces/{WORKSPACE}/projects/{args.project}/views/{args.view}/")
+    api("DELETE", f"/workspaces/{WORKSPACE}/projects/{args.project}/views/{args.view}/")
     print(green("✓ View deleted"))
 
 
