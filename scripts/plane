@@ -20,6 +20,7 @@ import argparse
 import mimetypes
 import secrets
 from html import escape as html_escape
+from html.parser import HTMLParser
 from typing import Optional, List, Tuple, Dict, Any
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
@@ -779,14 +780,32 @@ def cmd_issues_search(args):
 # Command handlers — COMMENTS
 # ===========================================================================
 
+class _CommentTextParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("br", "p", "div", "li") and self.parts and self.parts[-1] != "\n":
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        self.parts.append(data)
+
+    def text(self):
+        return "".join(self.parts).strip()
+
+
 def cmd_comments_list(args):
     """List comments on a work item."""
     _validate_id(args.project, "project ID")
     _validate_id(args.issue, "issue ID")
-    endpoint = f"/workspaces/{WORKSPACE}/projects/{args.project}/work-items/{args.issue}/activities/"
+    if args.all:
+        endpoint = f"/workspaces/{WORKSPACE}/projects/{args.project}/work-items/{args.issue}/activities/"
+    else:
+        endpoint = f"/workspaces/{WORKSPACE}/projects/{args.project}/issues/{args.issue}/comments/"
     data = api("GET", endpoint)
 
-    # Activities include comments and field changes — filter to comments
     if isinstance(data, dict) and "results" in data:
         items = data["results"]
     elif isinstance(data, list):
@@ -799,23 +818,26 @@ def cmd_comments_list(args):
         return
 
     if not items:
-        print(dim("No activity found."))
+        print(dim("No activity found." if args.all else "No comments found."))
         return
 
     for item in items:
         actor = _resolve(item.get("actor_detail", item.get("actor", "?")))
-        comment = item.get("comment", item.get("new_value", ""))
-        field = item.get("field", "")
         created = str(item.get("created_at", ""))[:19]
 
-        if field == "comment":
+        if not args.all:
+            parser = _CommentTextParser()
+            parser.feed(item.get("comment_html") or "")
             print(f"  {bold(actor)}  {dim(created)}")
-            print(f"    {comment}")
+            print(f"    {parser.text()}")
             print()
-        elif args.all:
-            # Show all activity, not just comments
+        elif item.get("field") == "comment":
+            print(f"  {bold(actor)}  {dim(created)}")
+            print(f"    {item.get('comment', item.get('new_value', ''))}")
+            print()
+        else:
             verb = item.get("verb", "changed")
-            print(f"  {dim(created)}  {actor} {verb} {field}: {item.get('old_value', '—')} → {item.get('new_value', '—')}")
+            print(f"  {dim(created)}  {actor} {verb} {item.get('field', '')}: {item.get('old_value', '—')} → {item.get('new_value', '—')}")
 
 
 def cmd_comments_add(args):
@@ -1270,10 +1292,10 @@ def main():
     cmt = subparsers.add_parser("comments", help="Manage work item comments")
     cmt_sub = cmt.add_subparsers(dest="subcommand")
 
-    c_list = cmt_sub.add_parser("list", help="List comments / activity on a work item")
+    c_list = cmt_sub.add_parser("list", help="List comments on a work item")
     c_list.add_argument("--project", "-p", required=True, help="Project ID")
     c_list.add_argument("--issue", "-i", required=True, help="Work item ID")
-    c_list.add_argument("--all", action="store_true", help="Show all activity, not just comments")
+    c_list.add_argument("--all", action="store_true", help="Show work item field activity")
     c_list.set_defaults(func=cmd_comments_list)
 
     c_add = cmt_sub.add_parser("add", help="Add a comment to a work item")

@@ -1,4 +1,6 @@
 import argparse
+import contextlib
+import io
 import runpy
 import tempfile
 import unittest
@@ -51,6 +53,38 @@ class PageRouteTests(unittest.TestCase):
             "POST",
             f"/workspaces/{workspace}/projects/project-id/issues/issue-id/comments/",
             {"comment_html": "<p>Done</p>"},
+        )])
+
+    def test_comment_list_reads_comments_and_renders_html_text(self):
+        workspace = self.commands["WORKSPACE"]
+        args = argparse.Namespace(project="project-id", issue="issue-id", all=False, format="table")
+        calls = []
+        output = io.StringIO()
+        with patch.dict(self.commands["cmd_comments_list"].__globals__, {
+            "api": lambda method, path: calls.append((method, path)) or {
+                "results": [{"actor": "author", "created_at": "2026-09-28T10:00:00Z",
+                             "comment_html": "<p>Done &amp; reviewed</p>"}],
+            },
+        }), contextlib.redirect_stdout(output):
+            self.commands["cmd_comments_list"](args)
+
+        self.assertEqual(calls, [(
+            "GET", f"/workspaces/{workspace}/projects/project-id/issues/issue-id/comments/",
+        )])
+        self.assertIn("Done & reviewed", output.getvalue())
+        self.assertNotIn("<p>", output.getvalue())
+
+    def test_comment_list_all_still_reads_activity(self):
+        workspace = self.commands["WORKSPACE"]
+        args = argparse.Namespace(project="project-id", issue="issue-id", all=True, format="json")
+        calls = []
+        with patch.dict(self.commands["cmd_comments_list"].__globals__, {
+            "api": lambda method, path: calls.append((method, path)) or [],
+        }), contextlib.redirect_stdout(io.StringIO()):
+            self.commands["cmd_comments_list"](args)
+
+        self.assertEqual(calls, [(
+            "GET", f"/workspaces/{workspace}/projects/project-id/work-items/issue-id/activities/",
         )])
 
     def test_view_commands_use_public_api_path(self):

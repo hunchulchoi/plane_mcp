@@ -107,7 +107,7 @@ plane issues search "login bug"
 
 ```bash
 plane comments list -p PROJECT_ID -i ISSUE_ID            # List comments on a work item
-plane comments list -p PROJECT_ID -i ISSUE_ID --all      # Show all activity (not just comments)
+plane comments list -p PROJECT_ID -i ISSUE_ID --all      # Show work item field activity
 plane comments add -p PROJECT_ID -i ISSUE_ID "Looks good, merging now"  # Add a comment
 ```
 
