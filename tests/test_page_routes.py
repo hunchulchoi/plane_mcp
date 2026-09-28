@@ -1,5 +1,6 @@
 import argparse
 import runpy
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -37,6 +38,71 @@ class PageRouteTests(unittest.TestCase):
             ("PATCH", expected_prefix + "page-id/"),
             ("DELETE", expected_prefix + "page-id/"),
         ])
+
+    def test_comment_uses_public_api_path(self):
+        workspace = self.commands["WORKSPACE"]
+        args = argparse.Namespace(project="project-id", issue="issue-id", body="Done", format="table")
+        calls = []
+        with patch.dict(self.commands["cmd_comments_add"].__globals__, {
+            "api": lambda method, path, data=None: calls.append((method, path, data)),
+        }):
+            self.commands["cmd_comments_add"](args)
+        self.assertEqual(calls, [(
+            "POST",
+            f"/workspaces/{workspace}/projects/project-id/issues/issue-id/comments/",
+            {"comment_html": "<p>Done</p>"},
+        )])
+
+    def test_project_attachment_upload_uses_public_api_and_confirms(self):
+        workspace = self.commands["WORKSPACE"]
+        calls = []
+
+        def fake_api(method, path, data=None):
+            calls.append((method, path, data))
+            if method == "POST":
+                return {"asset_id": "asset-id", "asset_url": "/asset", "upload_data": {"url": "upload", "fields": {}}}
+            return None
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "runbook.pdf"
+            path.write_bytes(b"test")
+            with patch.dict(self.commands["_upload_project_asset"].__globals__, {
+                "api": fake_api,
+                "_upload_to_storage": lambda *args: None,
+            }):
+                result = self.commands["_upload_project_asset"](
+                    "project-id", "PAGE_DESCRIPTION", "page-id", str(path)
+                )
+
+        endpoint = f"/workspaces/{workspace}/projects/project-id/assets/"
+        self.assertEqual(calls, [
+            ("POST", endpoint, {
+                "name": "runbook.pdf", "type": "application/pdf", "size": 4,
+                "entity_type": "PAGE_DESCRIPTION", "entity_identifier": "page-id",
+            }),
+            ("PATCH", endpoint + "asset-id/", {"is_uploaded": True}),
+        ])
+        self.assertEqual(result["asset_id"], "asset-id")
+
+    def test_image_embed_updates_page_html_through_public_api(self):
+        workspace = self.commands["WORKSPACE"]
+        calls = []
+
+        def fake_api(method, path, data=None):
+            calls.append((method, path, data))
+            if method == "GET":
+                return {"description_html": "<p>Existing</p>"}
+            return {"description_html": data["description_html"]}
+
+        with patch.dict(self.commands["_embed_page_image"].__globals__, {"api": fake_api}):
+            self.commands["_embed_page_image"](
+                "project-id", "page-id", {"asset_id": "asset-id", "asset_url": "/asset"}
+            )
+
+        endpoint = f"/workspaces/{workspace}/projects/project-id/pages/page-id/"
+        self.assertEqual(calls[0], ("GET", endpoint, None))
+        self.assertEqual(calls[1][0:2], ("PATCH", endpoint))
+        self.assertIn('<image-component id="asset-id"', calls[1][2]["description_html"])
 
 
 if __name__ == "__main__":

@@ -377,7 +377,7 @@ def _upload_project_asset(
     _validate_id(project, "project ID")
     _validate_id(entity_id, "entity ID")
     name, size, mime_type = _file_metadata(path, content_type)
-    endpoint = f"/api/assets/v2/workspaces/{WORKSPACE}/projects/{project}/"
+    endpoint = f"/workspaces/{WORKSPACE}/projects/{project}/assets/"
     response = api(
         "POST",
         endpoint,
@@ -395,7 +395,7 @@ def _upload_project_asset(
 
     _upload_to_storage(response["upload_data"], path, mime_type)
     asset_id = _validate_id(str(response["asset_id"]), "asset ID")
-    api("PATCH", f"{endpoint}{asset_id}/", {})
+    api("PATCH", f"{endpoint}{asset_id}/", {"is_uploaded": True})
 
     result = dict(response)
     result.pop("upload_data", None)
@@ -411,7 +411,7 @@ def _embed_page_image(project: str, page: str, asset: Dict[str, Any]) -> None:
         print(red("Plane did not return the asset data required for embedding."), file=sys.stderr)
         sys.exit(1)
 
-    page_endpoint = f"/api/workspaces/{WORKSPACE}/projects/{project}/pages/{page}/"
+    page_endpoint = f"/workspaces/{WORKSPACE}/projects/{project}/pages/{page}/"
     page_data = api("GET", page_endpoint)
     if not isinstance(page_data, dict):
         print(red("Plane returned invalid page data."), file=sys.stderr)
@@ -425,12 +425,12 @@ def _embed_page_image(project: str, page: str, asset: Dict[str, Any]) -> None:
     updated_html = f"{description_html.rstrip()}{image_node}"
     response = api(
         "PATCH",
-        f"{page_endpoint}description/",
-        {"description_html": updated_html, "regenerate_binary": True},
+        page_endpoint,
+        {"description_html": updated_html},
     )
-    if not isinstance(response, dict) or response.get("editor_data_regenerated") is not True:
+    if not isinstance(response, dict) or response.get("description_html") != updated_html:
         print(
-            red("The Plane server did not confirm editor binary regeneration."),
+            red("The Plane server did not confirm the updated page HTML."),
             file=sys.stderr,
         )
         sys.exit(1)
@@ -827,7 +827,7 @@ def cmd_comments_add(args):
     }
     data = api(
         "POST",
-        f"/api/workspaces/{WORKSPACE}/projects/{args.project}/issues/{args.issue}/comments/",
+        f"/workspaces/{WORKSPACE}/projects/{args.project}/issues/{args.issue}/comments/",
         payload,
     )
     print(green("✓ Comment added"))

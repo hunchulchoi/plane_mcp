@@ -52,7 +52,7 @@ The workspace slug is the URL path segment (e.g., for `https://app.plane.so/my-t
 
 > [!NOTE]
 > **API Routing Note:** Public API v1 routes (`/api/v1/workspaces/...`) are used for core entities (projects, issues, cycles, modules, members).
-> Document Page CRUD uses the public API v1 route (`/api/v1/workspaces/{slug}/projects/{project}/pages/`) with `X-Api-Key` authentication. Page attachments and Custom Views still use webapp API routes (`/api/...`).
+> Document Page CRUD, issue comments, and project attachments use public API v1 routes with `X-Api-Key` authentication. Custom Views still use webapp API routes (`/api/...`) and require session authentication.
 
 ## Commands
 
@@ -168,9 +168,9 @@ Uploads use Plane's presigned three-step flow. Supported entity types are
 attachment MIME allowlist and file-size limit remain authoritative.
 
 Use `--embed` only for JPEG, PNG, WebP, or GIF images. It appends a Plane
-`image-component` to the page body and asks the server to regenerate the page's
-HTML, JSON, and Yjs editor binary together. Without `--embed`, the command only
-associates the uploaded asset with the page.
+`image-component` to the page HTML. The public API does not regenerate the
+Yjs editor binary; verify the image in the page editor after upload. Without
+`--embed`, the command only associates the uploaded asset with the page.
 
 ### Custom Views
 
