@@ -111,6 +111,16 @@ plane comments list -p PROJECT_ID -i ISSUE_ID --all      # Show work item field 
 plane comments add -p PROJECT_ID -i ISSUE_ID "Looks good, merging now"  # Add a comment
 ```
 
+List commands return one API page by default. Use `--all-pages` to fetch every
+page, or pass the reported `next_cursor` with `--cursor` to continue manually.
+These options also work with `comments list`, `issues search`, cycle/module
+issue lists, `states`, `labels`, and `members`.
+
+```bash
+plane comments list -p PROJECT_ID -i ISSUE_ID --all-pages
+plane issues list -p PROJECT_ID --cursor 100:1:0
+```
+
 ### Cycles (Sprints)
 
 ```bash

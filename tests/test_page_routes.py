@@ -1,6 +1,7 @@
 import argparse
 import contextlib
 import io
+import json
 import runpy
 import tempfile
 import unittest
@@ -86,6 +87,61 @@ class PageRouteTests(unittest.TestCase):
         self.assertEqual(calls, [(
             "GET", f"/workspaces/{workspace}/projects/project-id/work-items/issue-id/activities/",
         )])
+
+    def test_fetch_list_follows_cursor_and_preserves_filters(self):
+        args = argparse.Namespace(cursor=None, all_pages=True)
+        calls = []
+        pages = [
+            {"results": [{"id": "first"}], "next_cursor": "2:1:0", "next_page_results": True},
+            {"results": [{"id": "second"}], "next_cursor": "2:2:0", "next_page_results": False},
+        ]
+        with patch.dict(self.commands["fetch_list"].__globals__, {
+            "api": lambda method, path: calls.append((method, path)) or pages.pop(0),
+        }):
+            result = self.commands["fetch_list"]("/issues/?priority=high", args)
+
+        self.assertEqual(result, [{"id": "first"}, {"id": "second"}])
+        self.assertEqual(calls, [
+            ("GET", "/issues/?priority=high"),
+            ("GET", "/issues/?priority=high&cursor=2%3A1%3A0"),
+        ])
+
+    def test_fetch_list_starts_at_supplied_cursor(self):
+        args = argparse.Namespace(cursor="10:2:0", all_pages=False)
+        calls = []
+        with patch.dict(self.commands["fetch_list"].__globals__, {
+            "api": lambda method, path: calls.append((method, path)) or {"results": []},
+        }):
+            self.commands["fetch_list"]("/issues/", args)
+        self.assertEqual(calls, [("GET", "/issues/?cursor=10%3A2%3A0")])
+
+    def test_last_page_does_not_warn_about_more_results(self):
+        output = io.StringIO()
+        errors = io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+            self.commands["format_output"]({
+                "results": [{"id": "last"}],
+                "next_cursor": "1:2:0",
+                "next_page_results": False,
+            }, "table")
+        self.assertIn("last", output.getvalue())
+        self.assertEqual(errors.getvalue(), "")
+
+    def test_comment_list_all_pages_outputs_every_comment(self):
+        args = argparse.Namespace(project="project-id", issue="issue-id", all=False,
+                                  all_pages=True, cursor=None, format="json")
+        pages = [
+            {"results": [{"comment_html": "<p>First</p>"}],
+             "next_cursor": "1:1:0", "next_page_results": True},
+            {"results": [{"comment_html": "<p>Second</p>"}],
+             "next_cursor": "1:2:0", "next_page_results": False},
+        ]
+        output = io.StringIO()
+        with patch.dict(self.commands["cmd_comments_list"].__globals__, {
+            "api": lambda method, path: pages.pop(0),
+        }), contextlib.redirect_stdout(output):
+            self.commands["cmd_comments_list"](args)
+        self.assertEqual(len(json.loads(output.getvalue())), 2)
 
     def test_view_commands_use_public_api_path(self):
         workspace = self.commands["WORKSPACE"]

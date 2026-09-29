@@ -280,6 +280,34 @@ def api(method: str, endpoint: str, data: Optional[Dict[str, Any]] = None) -> Op
         sys.exit(1)
 
 
+def _with_cursor(endpoint: str, cursor: str) -> str:
+    separator = "&" if "?" in endpoint else "?"
+    return endpoint + separator + urlencode({"cursor": cursor})
+
+
+def fetch_list(endpoint: str, args) -> Any:
+    """Fetch one page, or follow Plane's cursor until the list is complete."""
+    cursor = getattr(args, "cursor", None)
+    data = api("GET", _with_cursor(endpoint, cursor) if cursor else endpoint)
+    if not getattr(args, "all_pages", False) or not isinstance(data, dict) or "results" not in data:
+        return data
+
+    items = list(data["results"])
+    seen = {cursor} if cursor else set()
+    while data.get("next_page_results"):
+        next_cursor = data.get("next_cursor")
+        if not next_cursor or next_cursor in seen:
+            print(red("Invalid or repeated pagination cursor."), file=sys.stderr)
+            sys.exit(1)
+        seen.add(next_cursor)
+        data = api("GET", _with_cursor(endpoint, next_cursor))
+        if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+            print(red("Invalid paginated response."), file=sys.stderr)
+            sys.exit(1)
+        items.extend(data["results"])
+    return items
+
+
 def _file_metadata(path: str, content_type: Optional[str] = None) -> Tuple[str, int, str]:
     """Validate a local attachment and return name, size, and MIME type."""
     if not os.path.isfile(path):
@@ -557,17 +585,18 @@ def format_output(data, format_type: str = "table"):
         print(json.dumps(data, indent=2))
         return
 
-    # Check for pagination and warn user
+    # Check for more pages; Plane sets next_cursor even on the final page.
     has_more = False
     if isinstance(data, dict):
-        if data.get("next") or data.get("next_page_offset") or data.get("next_cursor"):
-            has_more = True
+        has_more = data.get("next_page_results", bool(data.get("next") or data.get("next_page_offset")))
 
     # Unwrap paginated responses
     if isinstance(data, dict) and "results" in data:
+        next_cursor = data.get("next_cursor")
         data = data["results"]
         if has_more:
-            print(yellow("⚠ More results available (pagination not yet supported)"), file=sys.stderr)
+            hint = f"--cursor {next_cursor}" if next_cursor else "the next page cursor"
+            print(yellow(f"More results available. Use --all-pages or {hint}."), file=sys.stderr)
 
     if isinstance(data, list):
         if not data:
@@ -651,7 +680,7 @@ def format_output(data, format_type: str = "table"):
 
 def cmd_projects_list(args):
     """List all projects in the workspace."""
-    data = api("GET", f"/workspaces/{WORKSPACE}/projects/")
+    data = fetch_list(f"/workspaces/{WORKSPACE}/projects/", args)
     format_output(data, args.format)
 
 
@@ -689,7 +718,7 @@ def cmd_issues_list(args):
         params["assignees"] = args.assignee
     if params:
         endpoint += "?" + urlencode(params)
-    data = api("GET", endpoint)
+    data = fetch_list(endpoint, args)
     format_output(data, args.format)
 
 
@@ -772,7 +801,7 @@ def cmd_issues_search(args):
     """Search work items across the entire workspace."""
     params = urlencode({"search": args.query, "type": "work_item"})
     endpoint = f"/workspaces/{WORKSPACE}/search/?{params}"
-    data = api("GET", endpoint)
+    data = fetch_list(endpoint, args)
     format_output(data, args.format)
 
 
@@ -804,7 +833,7 @@ def cmd_comments_list(args):
         endpoint = f"/workspaces/{WORKSPACE}/projects/{args.project}/work-items/{args.issue}/activities/"
     else:
         endpoint = f"/workspaces/{WORKSPACE}/projects/{args.project}/issues/{args.issue}/comments/"
-    data = api("GET", endpoint)
+    data = fetch_list(endpoint, args)
 
     if isinstance(data, dict) and "results" in data:
         items = data["results"]
@@ -812,6 +841,9 @@ def cmd_comments_list(args):
         items = data
     else:
         items = []
+
+    if isinstance(data, dict) and data.get("next_page_results"):
+        print(yellow(f"More results available. Use --all-pages or --cursor {data['next_cursor']}."), file=sys.stderr)
 
     if args.format == "json":
         print(json.dumps(items, indent=2))
@@ -864,7 +896,7 @@ def cmd_comments_add(args):
 def cmd_cycles_list(args):
     """List cycles (sprints) in a project."""
     _validate_id(args.project, "project ID")
-    data = api("GET", f"/workspaces/{WORKSPACE}/projects/{args.project}/cycles/")
+    data = fetch_list(f"/workspaces/{WORKSPACE}/projects/{args.project}/cycles/", args)
     format_output(data, args.format)
 
 
@@ -893,7 +925,7 @@ def cmd_cycles_issues(args):
     """List work items in a cycle."""
     _validate_id(args.project, "project ID")
     _validate_id(args.cycle, "cycle ID")
-    data = api("GET", f"/workspaces/{WORKSPACE}/projects/{args.project}/cycles/{args.cycle}/cycle-issues/")
+    data = fetch_list(f"/workspaces/{WORKSPACE}/projects/{args.project}/cycles/{args.cycle}/cycle-issues/", args)
     format_output(data, args.format)
 
 
@@ -926,7 +958,7 @@ def cmd_cycles_remove_issue(args):
 def cmd_modules_list(args):
     """List modules in a project."""
     _validate_id(args.project, "project ID")
-    data = api("GET", f"/workspaces/{WORKSPACE}/projects/{args.project}/modules/")
+    data = fetch_list(f"/workspaces/{WORKSPACE}/projects/{args.project}/modules/", args)
     format_output(data, args.format)
 
 
@@ -957,7 +989,7 @@ def cmd_modules_issues(args):
     """List work items in a module."""
     _validate_id(args.project, "project ID")
     _validate_id(args.module, "module ID")
-    data = api("GET", f"/workspaces/{WORKSPACE}/projects/{args.project}/modules/{args.module}/module-issues/")
+    data = fetch_list(f"/workspaces/{WORKSPACE}/projects/{args.project}/modules/{args.module}/module-issues/", args)
     format_output(data, args.format)
 
 
@@ -990,7 +1022,7 @@ def cmd_modules_remove_issue(args):
 def cmd_pages_list(args):
     """List document pages in a project."""
     _validate_id(args.project, "project ID")
-    data = api("GET", f"/workspaces/{WORKSPACE}/projects/{args.project}/pages/")
+    data = fetch_list(f"/workspaces/{WORKSPACE}/projects/{args.project}/pages/", args)
     format_output(data, args.format)
 
 
@@ -1117,7 +1149,7 @@ def cmd_assets_upload(args):
 def cmd_views_list(args):
     """List custom views in a project."""
     _validate_id(args.project, "project ID")
-    data = api("GET", f"/workspaces/{WORKSPACE}/projects/{args.project}/views/")
+    data = fetch_list(f"/workspaces/{WORKSPACE}/projects/{args.project}/views/", args)
     format_output(data, args.format)
 
 
@@ -1161,14 +1193,14 @@ def cmd_views_delete(args):
 def cmd_states_list(args):
     """List workflow states in a project."""
     _validate_id(args.project, "project ID")
-    data = api("GET", f"/workspaces/{WORKSPACE}/projects/{args.project}/states/")
+    data = fetch_list(f"/workspaces/{WORKSPACE}/projects/{args.project}/states/", args)
     format_output(data, args.format)
 
 
 def cmd_labels_list(args):
     """List labels in a project."""
     _validate_id(args.project, "project ID")
-    data = api("GET", f"/workspaces/{WORKSPACE}/projects/{args.project}/labels/")
+    data = fetch_list(f"/workspaces/{WORKSPACE}/projects/{args.project}/labels/", args)
     format_output(data, args.format)
 
 
@@ -1178,7 +1210,7 @@ def cmd_labels_list(args):
 
 def cmd_members_list(args):
     """List all members of the workspace."""
-    data = api("GET", f"/workspaces/{WORKSPACE}/members/")
+    data = fetch_list(f"/workspaces/{WORKSPACE}/members/", args)
     format_output(data, args.format)
 
 
@@ -1195,6 +1227,11 @@ def cmd_me(args):
 # ===========================================================================
 # CLI definition
 # ===========================================================================
+
+def _add_pagination_options(parser):
+    parser.add_argument("--cursor", help="Start at a Plane page cursor")
+    parser.add_argument("--all-pages", action="store_true", help="Fetch every remaining page")
+
 
 def main():
     parser = argparse.ArgumentParser(
@@ -1217,6 +1254,7 @@ def main():
 
     # ── members ─────────────────────────────────────────────────────────
     mem_parser = subparsers.add_parser("members", help="List workspace members")
+    _add_pagination_options(mem_parser)
     mem_parser.set_defaults(func=cmd_members_list)
 
     # ── projects ────────────────────────────────────────────────────────
@@ -1224,6 +1262,7 @@ def main():
     proj_sub = proj.add_subparsers(dest="subcommand")
 
     p_list = proj_sub.add_parser("list", help="List all projects")
+    _add_pagination_options(p_list)
     p_list.set_defaults(func=cmd_projects_list)
 
     p_get = proj_sub.add_parser("get", help="Get project details")
@@ -1245,6 +1284,7 @@ def main():
     i_list.add_argument("--state", help="Filter by state ID")
     i_list.add_argument("--priority", help="Filter by priority (urgent/high/medium/low/none)")
     i_list.add_argument("--assignee", help="Filter by assignee ID")
+    _add_pagination_options(i_list)
     i_list.set_defaults(func=cmd_issues_list)
 
     i_get = iss_sub.add_parser("get", help="Get work item details")
@@ -1286,6 +1326,7 @@ def main():
 
     i_search = iss_sub.add_parser("search", help="Search work items across workspace")
     i_search.add_argument("query", help="Search query text")
+    _add_pagination_options(i_search)
     i_search.set_defaults(func=cmd_issues_search)
 
     # ── comments ────────────────────────────────────────────────────────
@@ -1296,6 +1337,7 @@ def main():
     c_list.add_argument("--project", "-p", required=True, help="Project ID")
     c_list.add_argument("--issue", "-i", required=True, help="Work item ID")
     c_list.add_argument("--all", action="store_true", help="Show work item field activity")
+    _add_pagination_options(c_list)
     c_list.set_defaults(func=cmd_comments_list)
 
     c_add = cmt_sub.add_parser("add", help="Add a comment to a work item")
@@ -1310,6 +1352,7 @@ def main():
 
     cy_list = cyc_sub.add_parser("list", help="List cycles")
     cy_list.add_argument("--project", "-p", required=True, help="Project ID")
+    _add_pagination_options(cy_list)
     cy_list.set_defaults(func=cmd_cycles_list)
 
     cy_get = cyc_sub.add_parser("get", help="Get cycle details")
@@ -1327,6 +1370,7 @@ def main():
     cy_issues = cyc_sub.add_parser("issues", help="List work items in a cycle")
     cy_issues.add_argument("--project", "-p", required=True, help="Project ID")
     cy_issues.add_argument("--cycle", "-c", required=True, help="Cycle ID")
+    _add_pagination_options(cy_issues)
     cy_issues.set_defaults(func=cmd_cycles_issues)
 
     cy_add_issue = cyc_sub.add_parser("add-issue", help="Add work items to a cycle")
@@ -1347,6 +1391,7 @@ def main():
 
     m_list = mod_sub.add_parser("list", help="List modules")
     m_list.add_argument("--project", "-p", required=True, help="Project ID")
+    _add_pagination_options(m_list)
     m_list.set_defaults(func=cmd_modules_list)
 
     m_get = mod_sub.add_parser("get", help="Get module details")
@@ -1365,6 +1410,7 @@ def main():
     m_issues = mod_sub.add_parser("issues", help="List work items in a module")
     m_issues.add_argument("--project", "-p", required=True, help="Project ID")
     m_issues.add_argument("--module", "-m", required=True, help="Module ID")
+    _add_pagination_options(m_issues)
     m_issues.set_defaults(func=cmd_modules_issues)
 
     m_add_issue = mod_sub.add_parser("add-issue", help="Add work items to a module")
@@ -1385,6 +1431,7 @@ def main():
 
     pg_list = pg_sub.add_parser("list", help="List pages in a project")
     pg_list.add_argument("--project", "-p", required=True, help="Project ID")
+    _add_pagination_options(pg_list)
     pg_list.set_defaults(func=cmd_pages_list)
 
     pg_get = pg_sub.add_parser("get", help="Get page details or content")
@@ -1450,6 +1497,7 @@ def main():
 
     v_list = vw_sub.add_parser("list", help="List custom views in a project")
     v_list.add_argument("--project", "-p", required=True, help="Project ID")
+    _add_pagination_options(v_list)
     v_list.set_defaults(func=cmd_views_list)
 
     v_get = vw_sub.add_parser("get", help="Get view details")
@@ -1472,11 +1520,13 @@ def main():
     # ── states ──────────────────────────────────────────────────────────
     states = subparsers.add_parser("states", help="List workflow states in a project")
     states.add_argument("--project", "-p", required=True, help="Project ID")
+    _add_pagination_options(states)
     states.set_defaults(func=cmd_states_list)
 
     # ── labels ──────────────────────────────────────────────────────────
     labels = subparsers.add_parser("labels", help="List labels in a project")
     labels.add_argument("--project", "-p", required=True, help="Project ID")
+    _add_pagination_options(labels)
     labels.set_defaults(func=cmd_labels_list)
 
     # ── parse & dispatch ────────────────────────────────────────────────
