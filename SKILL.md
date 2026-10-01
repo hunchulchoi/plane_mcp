@@ -202,9 +202,13 @@ Uploads use Plane's presigned three-step flow. Supported entity types are
 attachment MIME allowlist and file-size limit remain authoritative.
 
 Use `--embed` only for JPEG, PNG, WebP, or GIF images. It appends a Plane
-`image-component` to the page HTML. The public API does not regenerate the
-Yjs editor binary; verify the image in the page editor after upload. Without
-`--embed`, the command only associates the uploaded asset with the page.
+`image-component` to the page HTML with `src` set to the **asset ID** (the
+editor resolves `src` as an asset ID or absolute URL — a relative
+`/api/assets/v2/...` path produces a broken image). On unpatched Plane
+servers the public API does not regenerate the Yjs editor binary, so the
+image may not appear until the document is reloaded; verify it in the page
+editor after upload. Without `--embed`, the command only associates the
+uploaded asset with the page.
 
 ### Custom Views
 

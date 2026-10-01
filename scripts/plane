@@ -435,8 +435,7 @@ def _upload_project_asset(
 def _embed_page_image(project: str, page: str, asset: Dict[str, Any]) -> None:
     """Append an uploaded image node and regenerate every Plane editor format."""
     asset_id = str(asset.get("asset_id") or "")
-    asset_url = str(asset.get("asset_url") or "")
-    if not asset_id or not asset_url:
+    if not asset_id:
         print(red("Plane did not return the asset data required for embedding."), file=sys.stderr)
         sys.exit(1)
 
@@ -447,9 +446,11 @@ def _embed_page_image(project: str, page: str, asset: Dict[str, Any]) -> None:
         sys.exit(1)
 
     description_html = page_data.get("description_html") or "<p></p>"
+    # The editor resolves image src as an asset ID (or absolute URL); the
+    # relative /api/assets/v2/... path would produce a malformed URL.
     image_node = (
         f'<image-component id="{html_escape(asset_id)}" '
-        f'src="{html_escape(asset_url)}" status="uploaded"></image-component><p></p>'
+        f'src="{html_escape(asset_id)}" status="uploaded"></image-component><p></p>'
     )
     updated_html = f"{description_html.rstrip()}{image_node}"
     response = api(
