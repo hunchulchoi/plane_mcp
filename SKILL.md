@@ -66,7 +66,31 @@ plane me                      # Show authenticated user info
 
 ```bash
 plane members                 # List all workspace members (name, email, role, ID)
+plane members invite someone@example.com          # Invite to workspace (workspace owner only)
+plane members invite someone@example.com --role admin
 ```
+
+### Project Members
+
+```bash
+plane members -p PROJECT_ID                       # List project members with roles
+plane members add -p PROJECT_ID USER_ID           # Add a workspace user to a project
+plane members add -p PROJECT_ID USER_ID --role admin
+plane members update -p PROJECT_ID MEMBER_ROW_ID --role member   # Change project role
+plane members remove -p PROJECT_ID MEMBER_ROW_ID                 # Remove from project
+```
+
+Roles are `admin`, `member`, or `guest` (API integers 20/15/5). The mutating
+commands require the API key's user to be a **project admin** (not just a
+workspace admin); `invite` requires **workspace owner**.
+
+`update`/`remove` take the *project-member row ID*, which `members add` prints
+as `member row id`. The public API does not expose that ID for members added
+through the web UI — change or remove those memberships in the app.
+
+> [!NOTE]
+> The public API cannot change a project's visibility (`network` secret/public),
+> publish/deploy settings, or workspace member roles — those are app-API/UI only.
 
 ### Projects
 
@@ -200,13 +224,14 @@ plane labels -p PROJECT_ID    # List labels (useful for getting label IDs)
 
 ## Output Formats
 
-Default output is a formatted table. Add `-f json` for raw JSON:
+Default output is a formatted table. Add `-f json` for raw JSON — it is a
+top-level option, so it must come **before** the command name:
 
 ```bash
-plane projects list -f json
-plane issues list -p PROJECT_ID -f json
-plane pages list -p PROJECT_ID -f json
-plane views list -p PROJECT_ID -f json
+plane -f json projects list
+plane -f json issues list -p PROJECT_ID
+plane -f json pages list -p PROJECT_ID
+plane -f json views list -p PROJECT_ID
 ```
 
 ## Typical Workflow

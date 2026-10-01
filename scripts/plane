@@ -500,6 +500,10 @@ def _resolve(val):
 
 # Priority number → label mapping
 _PRIORITY_LABELS = {0: "none", 1: "urgent", 2: "high", 3: "medium", 4: "low"}
+
+# Plane role integer ↔ name mapping (guest=5, member=15, admin=20)
+_ROLE_VALUES = {"admin": 20, "member": 15, "guest": 5}
+_ROLE_LABELS = {v: k for k, v in _ROLE_VALUES.items()}
 _PRIORITY_COLORS = {
     "urgent": lambda t: _c("1;31", t),  # bold red
     "high": lambda t: _c("31", t),       # red
@@ -543,6 +547,11 @@ def _print_table(rows: List[Dict[str, Any]], columns: List[Tuple[str, str, int]]
                 raw_label = _PRIORITY_LABELS.get(row.get(key), raw_val) if isinstance(row.get(key), int) else raw_val
                 cells.append(_priority_str(row.get(key)))
                 raw_cells.append(raw_label)
+            elif key == "role":
+                raw_label = _ROLE_LABELS.get(row.get(key), _resolve(row.get(key)))
+                val = _truncate(raw_label, maxw)
+                cells.append(val)
+                raw_cells.append(val)
             else:
                 val = _truncate(_resolve(row.get(key)), maxw)
                 cells.append(val)
@@ -1209,9 +1218,62 @@ def cmd_labels_list(args):
 # ===========================================================================
 
 def cmd_members_list(args):
-    """List all members of the workspace."""
-    data = fetch_list(f"/workspaces/{WORKSPACE}/members/", args)
+    """List workspace members, or a project's roster when --project is given."""
+    project = getattr(args, "project", None)
+    if project:
+        _validate_id(project, "project ID")
+        data = fetch_list(
+            f"/workspaces/{WORKSPACE}/projects/{project}/project-members-lite/", args
+        )
+    else:
+        data = fetch_list(f"/workspaces/{WORKSPACE}/members/", args)
     format_output(data, args.format)
+
+
+def cmd_members_invite(args):
+    """Invite a user to the workspace by email (requires workspace owner)."""
+    api(
+        "POST",
+        f"/workspaces/{WORKSPACE}/invitations/",
+        {"email": args.email, "role": _ROLE_VALUES[args.role]},
+    )
+    print(green(f"✓ Invited {args.email} as {args.role}"))
+
+
+def cmd_members_add(args):
+    """Add one or more workspace users to a project."""
+    _validate_id(args.project, "project ID")
+    role = _ROLE_VALUES[args.role]
+    endpoint = f"/workspaces/{WORKSPACE}/projects/{args.project}/members/"
+    for user_id in args.members:
+        _validate_id(user_id, "user ID")
+        data = api("POST", endpoint, {"member": user_id, "role": role})
+        row_id = data.get("id") if isinstance(data, dict) else None
+        suffix = f"  (member row id: {row_id})" if row_id else ""
+        print(green(f"✓ Added {user_id} as {args.role}") + suffix)
+
+
+def cmd_members_update(args):
+    """Change a project member's role."""
+    _validate_id(args.project, "project ID")
+    _validate_id(args.member, "project-member ID")
+    api(
+        "PATCH",
+        f"/workspaces/{WORKSPACE}/projects/{args.project}/members/{args.member}/",
+        {"role": _ROLE_VALUES[args.role]},
+    )
+    print(green(f"✓ Updated {args.member} → {args.role}"))
+
+
+def cmd_members_remove(args):
+    """Remove (deactivate) a project member."""
+    _validate_id(args.project, "project ID")
+    _validate_id(args.member, "project-member ID")
+    api(
+        "DELETE",
+        f"/workspaces/{WORKSPACE}/projects/{args.project}/members/{args.member}/",
+    )
+    print(green(f"✓ Removed {args.member} from the project"))
 
 
 # ===========================================================================
@@ -1253,9 +1315,52 @@ def main():
     me_parser.set_defaults(func=cmd_me)
 
     # ── members ─────────────────────────────────────────────────────────
-    mem_parser = subparsers.add_parser("members", help="List workspace members")
+    mem_parser = subparsers.add_parser("members", help="Manage workspace and project members")
+    mem_parser.add_argument(
+        "--project", "-p",
+        help="List members of this project (with roles) instead of workspace members",
+    )
     _add_pagination_options(mem_parser)
     mem_parser.set_defaults(func=cmd_members_list)
+    mem_sub = mem_parser.add_subparsers(dest="subcommand")
+
+    mem_invite = mem_sub.add_parser(
+        "invite", help="Invite a user to the workspace by email (owner only)"
+    )
+    mem_invite.add_argument("email", help="Email address to invite")
+    mem_invite.add_argument(
+        "--role", choices=sorted(_ROLE_VALUES), default="member",
+        help="Workspace role (default: member)",
+    )
+    mem_invite.set_defaults(func=cmd_members_invite)
+
+    mem_add = mem_sub.add_parser("add", help="Add workspace users to a project")
+    mem_add.add_argument("--project", "-p", required=True, help="Project ID")
+    mem_add.add_argument("members", nargs="+", help="User IDs to add")
+    mem_add.add_argument(
+        "--role", choices=sorted(_ROLE_VALUES), default="member",
+        help="Project role (default: member)",
+    )
+    mem_add.set_defaults(func=cmd_members_add)
+
+    mem_update = mem_sub.add_parser("update", help="Change a project member's role")
+    mem_update.add_argument("--project", "-p", required=True, help="Project ID")
+    mem_update.add_argument(
+        "member",
+        help="Project-member row ID (printed by `members add`; not the user ID)",
+    )
+    mem_update.add_argument(
+        "--role", required=True, choices=sorted(_ROLE_VALUES), help="New project role"
+    )
+    mem_update.set_defaults(func=cmd_members_update)
+
+    mem_remove = mem_sub.add_parser("remove", help="Remove a member from a project")
+    mem_remove.add_argument("--project", "-p", required=True, help="Project ID")
+    mem_remove.add_argument(
+        "member",
+        help="Project-member row ID (printed by `members add`; not the user ID)",
+    )
+    mem_remove.set_defaults(func=cmd_members_remove)
 
     # ── projects ────────────────────────────────────────────────────────
     proj = subparsers.add_parser("projects", help="Manage projects")
