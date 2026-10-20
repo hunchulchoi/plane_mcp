@@ -24,6 +24,13 @@ existing file or link:
 - `~/.codex/skills/plane`
 - `~/.local/bin/plane`
 
+The installed skill folders point to this checkout, so updating this file does
+not require reinstalling or copying it. Codex automatically detects skill
+changes; restart Codex if a change is not visible. See the
+[official skill documentation](https://learn.chatgpt.com/docs/build-skills).
+Updating the checkout from its remote and rewriting instructions for server API
+changes are separate workflows; neither is performed by these symlinks.
+
 ## Setup
 
 Set environment variables:
@@ -186,8 +193,8 @@ plane pages delete -p PROJECT_ID PAGE_ID                 # Delete a document pag
 
 ### Self-hosted page API compatibility
 
-Checked against `/mnt/dgst/volume/plane`, including the public folder API
-extension. These are source capabilities; a Git commit/push does not establish
+Checked against `/mnt/dgst/volume/plane` commit `78bcf9195`, including the
+public folder API extension. These are source capabilities; a Git commit/push does not establish
 the deployed version. Older deployments may not expose the folder API.
 
 - Public folder routes use
