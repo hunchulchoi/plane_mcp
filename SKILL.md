@@ -184,6 +184,25 @@ plane pages attach -p PROJECT_ID PAGE_ID --file screenshot.png --embed
 plane pages delete -p PROJECT_ID PAGE_ID                 # Delete a document page
 ```
 
+### Self-hosted page API compatibility
+
+Checked against `/mnt/dgst/volume/plane` merge `54c86a302`. These are
+source capabilities; a Git merge/push does not establish the deployed version.
+
+- Project folders and nested pages exist in the app. Folder routes live under
+  `/api/workspaces/{slug}/projects/{project_id}/page-folders/`, not public
+  `/api/v1/`. The CLI has no folder commands; use the app for folder organization.
+  An API key does not substitute for app session authentication.
+- `pages list` uses a queryset restricted to root pages (`parent` is null);
+  `--all-pages` paginates that result, not the nested page hierarchy.
+- Public page create/update accepts only `name`, `description_html`, `access`,
+  `color`, `is_locked`, `archived_at`, `view_props`, and `logo_props`. Unsupported
+  fields return HTTP 400 (`Unsupported page fields`); do not send `parent`,
+  folder relations, ownership/audit fields, or `description_binary`.
+- Page detail access requires active membership and an active link to the URL
+  project. Private pages remain owner-only. Guests cannot access other owners'
+  pages unless the project enables `guest_view_all_features`.
+
 ### File Attachments
 
 ```bash
@@ -202,13 +221,16 @@ Uploads use Plane's presigned three-step flow. Supported entity types are
 attachment MIME allowlist and file-size limit remain authoritative.
 
 Use `--embed` only for JPEG, PNG, WebP, or GIF images. It appends a Plane
-`image-component` to the page HTML with `src` set to the **asset ID** (the
-editor resolves `src` as an asset ID or absolute URL — a relative
-`/api/assets/v2/...` path produces a broken image). On unpatched Plane
-servers the public API does not regenerate the Yjs editor binary, so the
-image may not appear until the document is reloaded; verify it in the page
-editor after upload. Without `--embed`, the command only associates the
-uploaded asset with the page.
+`image-component` to the page HTML with `src` set to the **asset ID**.
+The checked self-hosted source also preserves absolute URLs and stored
+`/api/assets/v2/...` paths, including their workspace/project scope on download.
+Keep asset IDs for new CLI embeds for compatibility with older servers.
+
+In the checked source, changing `description_html` clears stale Yjs binary/JSON
+and publishes a restart notification to open editors; the next editor load
+regenerates content from HTML. Older servers may lack this behavior. Verify
+embedded images in the page editor after upload. Without `--embed`, the command
+only associates the uploaded asset with the page.
 
 ### Custom Views
 
@@ -225,6 +247,18 @@ plane views delete -p PROJECT_ID VIEW_ID                 # Delete a custom view
 plane states -p PROJECT_ID    # List workflow states (useful for getting state IDs)
 plane labels -p PROJECT_ID    # List labels (useful for getting label IDs)
 ```
+
+## Public API permissions
+
+The merged server aligns state and label writes with app permissions: create,
+update, and delete require `ProjectAdminPermission`. This permits an active
+project admin, or an active workspace admin who also has active membership in
+that project. Workspace admin status alone is insufficient. The CLI currently
+only lists states and labels; do not invent write subcommands.
+
+Project member add/update validates that the target is an active workspace
+member. On a permission or membership error, inspect the target project and
+active memberships rather than retrying through app endpoints with an API key.
 
 ## Output Formats
 
