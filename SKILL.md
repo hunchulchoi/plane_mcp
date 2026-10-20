@@ -186,19 +186,27 @@ plane pages delete -p PROJECT_ID PAGE_ID                 # Delete a document pag
 
 ### Self-hosted page API compatibility
 
-Checked against `/mnt/dgst/volume/plane` merge `54c86a302`. These are
-source capabilities; a Git merge/push does not establish the deployed version.
+Checked against `/mnt/dgst/volume/plane`, including the public folder API
+extension. These are source capabilities; a Git commit/push does not establish
+the deployed version. Older deployments may not expose the folder API.
 
-- Project folders and nested pages exist in the app. Folder routes live under
-  `/api/workspaces/{slug}/projects/{project_id}/page-folders/`, not public
-  `/api/v1/`. The CLI has no folder commands; use the app for folder organization.
-  An API key does not substitute for app session authentication.
+- Public folder routes use
+  `/api/v1/workspaces/{slug}/projects/{project_id}/page-folders/` with `X-Api-Key`.
+  GET lists folders; POST with `{"name":"Specs"}` creates one. Append
+  `{folder_id}/` for GET, PATCH (rename via `name`), or DELETE. Only `name` is
+  writable; folder objects return `id`, `name`, `project`, and `workspace`.
+  Active guests may read; members/admins may create/rename; only admins delete.
+  Deletion preserves pages and clears folder assignments, including deleted pages.
+- Public page create/update accepts `folder` (a folder UUID in the URL project)
+  or null to remove the assignment. Deleted/foreign folders return HTTP 400.
+  The CLI has no folder commands or folder option; use direct public API requests
+  when folder operations are requested. App routes still require app sessions.
 - `pages list` uses a queryset restricted to root pages (`parent` is null);
   `--all-pages` paginates that result, not the nested page hierarchy.
 - Public page create/update accepts only `name`, `description_html`, `access`,
-  `color`, `is_locked`, `archived_at`, `view_props`, and `logo_props`. Unsupported
-  fields return HTTP 400 (`Unsupported page fields`); do not send `parent`,
-  folder relations, ownership/audit fields, or `description_binary`.
+  `color`, `is_locked`, `archived_at`, `view_props`, `logo_props`, and `folder`.
+  Unsupported fields return HTTP 400 (`Unsupported page fields`); do not send
+  `parent`, ownership/audit fields, or `description_binary`.
 - Page detail access requires active membership and an active link to the URL
   project. Private pages remain owner-only. Guests cannot access other owners'
   pages unless the project enables `guest_view_all_features`.
