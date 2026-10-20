@@ -106,6 +106,40 @@ git pull
 ./uninstall.sh
 ```
 
+## Automatic updates on other computers
+
+Enable hourly updates during installation (Linux/macOS with a running cron
+service):
+
+```bash
+curl -fsSL https://forgejo.dgst.me/choihunchul/plane_mcp/raw/branch/main/install-remote.sh | bash -s -- --auto-update
+```
+
+Run that command once on each computer. An existing checkout is updated first;
+matching SSH and HTTPS origins are accepted. For an already updated checkout:
+
+```bash
+cd ~/.local/share/plane-agent-kit
+./auto-update.sh enable
+./auto-update.sh status
+./update.sh                 # Update now
+./auto-update.sh disable    # Disable before uninstalling
+```
+
+The user crontab checks `origin/main` every hour at minute 17. Existing unrelated
+cron jobs are preserved. Updates require a clean `main` checkout and use
+fast-forward only; local edits or diverged history stop the update without
+resetting or stashing work. SSH updates require noninteractive key access;
+HTTPS updates require noninteractive read access. Each attempt has a timeout,
+and concurrent updater processes are locked out. The latest attempt is logged
+to `~/.local/state/plane-agent-kit/update.log`.
+
+Publish skill changes to this repository's `main` branch for other computers to
+receive them. Symlinked CLI and skill paths follow the updated checkout without
+reinstallation. Codex detects skill changes automatically; restart it if an
+update is not visible. This distributes published skill/CLI updates; it does not
+infer new instructions from changes to the Plane server or deploy the server.
+
 ## Optional: Official Plane Web MCP
 
 The version-controlled CLI and skill are the primary workflow. Plane's official

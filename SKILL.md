@@ -28,8 +28,13 @@ The installed skill folders point to this checkout, so updating this file does
 not require reinstalling or copying it. Codex automatically detects skill
 changes; restart Codex if a change is not visible. See the
 [official skill documentation](https://learn.chatgpt.com/docs/build-skills).
-Updating the checkout from its remote and rewriting instructions for server API
-changes are separate workflows; neither is performed by these symlinks.
+For automatic remote updates, run `./auto-update.sh enable` once per computer
+(Linux/macOS with cron running), or install with `install-remote.sh --auto-update`.
+The hourly updater reads published `origin/main` changes and fast-forwards only
+a clean main checkout. `./update.sh` updates now; `./auto-update.sh disable` stops
+the schedule. See [README.md](README.md#automatic-updates-on-other-computers).
+This distributes published instructions; it does not derive them from server
+code changes. Skill changes must be committed and pushed to the skill repository.
 
 ## Setup
 
