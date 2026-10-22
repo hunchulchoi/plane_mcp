@@ -7,6 +7,7 @@ symlinks, so the agent skill and command always run the checked-out version.
 ## Contents
 
 - `SKILL.md` — Plane instructions for compatible agents, including Codex
+- `references/self-hosted-app-features.md` — Forgejo webhook setup, session-only API boundaries, and passkey guidance
 - `scripts/plane` — zero-dependency Plane CLI
 - `install.sh` — conservative, idempotent symlink installer
 - `install-remote.sh` — clone/update bootstrapper for one-line installation

@@ -1,6 +1,6 @@
 ---
 name: plane
-description: "Manage Plane.so projects and work items using the `plane` CLI. List projects, create/update/search issues, manage cycles and modules, documentation pages and their file attachments, custom views, comments, and members."
+description: "Manage Plane.so projects and work items using the `plane` CLI. List projects, create/update/search issues, manage cycles and modules, documentation pages and their file attachments, custom views, comments, and members. Configure supported self-hosted Forgejo repository links and explain passkey sign-in."
 metadata: {"moltbot":{"requires":{"bins":["plane"],"env":["PLANE_API_KEY","PLANE_WORKSPACE"]},"primaryEnv":"PLANE_API_KEY","emoji":"✈️"}}
 ---
 
@@ -65,6 +65,15 @@ The workspace slug is the URL path segment (e.g., for `https://app.plane.so/my-t
 > [!NOTE]
 > **API Routing Note:** Public API v1 routes (`/api/v1/workspaces/...`) are used for core entities (projects, issues, cycles, modules, members).
 > Document Page CRUD, issue comments, project attachments, and project Custom Views use public API v1 routes with `X-Api-Key` authentication.
+
+## Self-hosted Forgejo and passkeys
+
+For repository/commit/PR linking or passkey sign-in, read
+[references/self-hosted-app-features.md](references/self-hosted-app-features.md).
+These extensions use browser sessions; `PLANE_API_KEY` does not authenticate
+these endpoints. The CLI has no `forgejo`, repository-connection, or passkey
+commands. Use the app for configuration; distinguish this webhook integration
+from Gitea/Forgejo OAuth sign-in. Other Plane deployments may lack the extensions.
 
 ## Commands
 
