@@ -1214,6 +1214,61 @@ def cmd_labels_list(args):
     format_output(data, args.format)
 
 
+def cmd_labels_get(args):
+    """Get one project label."""
+    _validate_id(args.project, "project ID")
+    _validate_id(args.label, "label ID")
+    data = api("GET", f"/workspaces/{WORKSPACE}/projects/{args.project}/labels/{args.label}/")
+    format_output(data, args.format)
+
+
+def _label_payload(args):
+    payload = {}
+    for field in ("name", "color", "description"):
+        value = getattr(args, field, None)
+        if value is not None:
+            if field == "name":
+                value = value.strip()
+                if not value:
+                    print(red("Label name cannot be blank."), file=sys.stderr)
+                    sys.exit(1)
+            payload[field] = value
+    if not payload:
+        print(yellow("Nothing to update — pass at least one field."), file=sys.stderr)
+        sys.exit(1)
+    return payload
+
+
+def cmd_labels_create(args):
+    """Create a label (requires project admin permission)."""
+    _validate_id(args.project, "project ID")
+    data = api("POST", f"/workspaces/{WORKSPACE}/projects/{args.project}/labels/", _label_payload(args))
+    if args.format != "json":
+        print(green("✓ Label created"))
+    format_output(data, args.format)
+
+
+def cmd_labels_update(args):
+    """Update only the supplied label fields."""
+    _validate_id(args.project, "project ID")
+    _validate_id(args.label, "label ID")
+    data = api("PATCH", f"/workspaces/{WORKSPACE}/projects/{args.project}/labels/{args.label}/", _label_payload(args))
+    if args.format != "json":
+        print(green("✓ Label updated"))
+    format_output(data, args.format)
+
+
+def cmd_labels_delete(args):
+    """Delete a project label."""
+    _validate_id(args.project, "project ID")
+    _validate_id(args.label, "label ID")
+    api("DELETE", f"/workspaces/{WORKSPACE}/projects/{args.project}/labels/{args.label}/")
+    if args.format == "json":
+        format_output({"deleted": args.label}, args.format)
+    else:
+        print(green("✓ Label deleted"))
+
+
 # ===========================================================================
 # Command handlers — MEMBERS
 # ===========================================================================
@@ -1630,13 +1685,37 @@ def main():
     states.set_defaults(func=cmd_states_list)
 
     # ── labels ──────────────────────────────────────────────────────────
-    labels = subparsers.add_parser("labels", help="List labels in a project")
-    labels.add_argument("--project", "-p", required=True, help="Project ID")
+    labels = subparsers.add_parser("labels", help="Manage project labels (writes require admin permission)")
+    labels.add_argument("--project", "-p", help="Project ID (legacy list syntax)")
     _add_pagination_options(labels)
     labels.set_defaults(func=cmd_labels_list)
+    label_sub = labels.add_subparsers(dest="subcommand")
+
+    label_list = label_sub.add_parser("list", help="List project labels")
+    label_list.add_argument("--project", "-p", required=True, help="Project ID")
+    _add_pagination_options(label_list)
+    label_list.set_defaults(func=cmd_labels_list)
+
+    for action, handler in (
+        ("get", cmd_labels_get),
+        ("create", cmd_labels_create),
+        ("update", cmd_labels_update),
+        ("delete", cmd_labels_delete),
+    ):
+        command = label_sub.add_parser(action, help=f"{action.capitalize()} a project label")
+        command.add_argument("--project", "-p", required=True, help="Project ID")
+        if action != "create":
+            command.add_argument("label", help="Label ID")
+        if action in ("create", "update"):
+            command.add_argument("--name", required=action == "create", help="Label name")
+            command.add_argument("--color", help="Label color (e.g. #EF4444)")
+            command.add_argument("--description", help="Description (empty string clears it)")
+        command.set_defaults(func=handler)
 
     # ── parse & dispatch ────────────────────────────────────────────────
     args = parser.parse_args()
+    if args.command == "labels" and not args.project:
+        parser.error("labels requires --project/-p")
 
     if not args.command:
         parser.print_help()

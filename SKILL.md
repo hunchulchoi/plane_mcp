@@ -265,7 +265,12 @@ plane views delete -p PROJECT_ID VIEW_ID                 # Delete a custom view
 
 ```bash
 plane states -p PROJECT_ID    # List workflow states (useful for getting state IDs)
-plane labels -p PROJECT_ID    # List labels (useful for getting label IDs)
+plane labels -p PROJECT_ID    # List labels (legacy syntax)
+plane labels list -p PROJECT_ID --all-pages
+plane labels get -p PROJECT_ID LABEL_ID
+plane labels create -p PROJECT_ID --name "Bug" --color "#EF4444" --description "Defects"
+plane labels update -p PROJECT_ID LABEL_ID --name "Defect" --description ""
+plane labels delete -p PROJECT_ID LABEL_ID
 ```
 
 ## Public API permissions
@@ -273,8 +278,10 @@ plane labels -p PROJECT_ID    # List labels (useful for getting label IDs)
 The merged server aligns state and label writes with app permissions: create,
 update, and delete require `ProjectAdminPermission`. This permits an active
 project admin, or an active workspace admin who also has active membership in
-that project. Workspace admin status alone is insufficient. The CLI currently
-only lists states and labels; do not invent write subcommands.
+that project. Workspace admin status alone is insufficient. The CLI supports
+label create/update/delete; states remain list-only. Label updates send only
+supplied fields; use `--description ""` to clear a description. New label write
+commands with top-level `-f json` return JSON without success banners.
 
 Project member add/update validates that the target is an active workspace
 member. On a permission or membership error, inspect the target project and
