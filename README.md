@@ -126,6 +126,13 @@ cd ~/.local/share/plane-agent-kit
 ./auto-update.sh disable    # Disable before uninstalling
 ```
 
+`./update.sh` prints an explicit result:
+
+- `업데이트 완료: OLD → NEW` when a newer version was applied.
+- `이미 최신 버전입니다. (COMMIT)` when local and remote versions match.
+- `업데이트 실패: ...` on a refused or unsuccessful update (nonzero exit code).
+- `업데이트 없음: 로컬 커밋이 원격보다 앞서 있습니다.` for unpushed local commits.
+
 The user crontab checks `origin/main` every hour at minute 17. Existing unrelated
 cron jobs are preserved. Updates require a clean `main` checkout and use
 fast-forward only; local edits or diverged history stop the update without
